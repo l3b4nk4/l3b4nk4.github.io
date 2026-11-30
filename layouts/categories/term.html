@@ -12,7 +12,9 @@
   {{- end -}}
   {{- $sortConfig := .Site.Params.sort_order.home -}}
   
-  {{- if eq $sortConfig "weight" -}}
+  {{- if not $paginator.TotalNumberOfElements -}}
+    <p class="archive-empty">No posts in this category yet.</p>
+  {{- else if eq $sortConfig "weight" -}}
     {{- range $k, $v := $paginator.Pages.ByWeight -}}
       {{- partial "post.html" (dict "index" $k "ctx" $ctx "page" $v) -}}
     {{- end -}}

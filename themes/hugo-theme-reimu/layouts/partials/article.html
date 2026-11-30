@@ -7,9 +7,12 @@
     class="article-inner"
     data-aos="{{ .Site.Params.animation.options.article.whole }}"
   >
-    <div class="article-meta">
+    <header class="article-meta">
+      {{- if or (in .Site.Params.mainSections .Type) (eq .Params.header false) -}}
+        <h1 class="article-title">{{ .Title }}</h1>
+      {{- end -}}
       {{- partial "post/date.html" . -}}
-    </div>
+    </header>
     {{- partial "post/summary.html" . -}}
     <div class="hr-line"></div>
     {{- partial "post/gallery.html" . -}}

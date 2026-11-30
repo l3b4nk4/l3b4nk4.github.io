@@ -10,39 +10,11 @@ var getRealPath = (pathname = window.location.pathname, desc = false) => {
   }
 };
 
-var getArticleScrollContainer = () =>
-  document.querySelector(
-    "body.mainsection-scroll-page #main > article.article",
-  ) as HTMLElement | null;
-
-var getScrollTop = (scrollContainer?: HTMLElement | null) => {
-  if (scrollContainer) {
-    return scrollContainer.scrollTop;
-  }
-  return document.documentElement.scrollTop || document.body.scrollTop;
-};
-
-var scrollIntoViewAndWait = (
-  element: HTMLElement,
-  scrollContainer?: HTMLElement | null,
-) => {
-  return new Promise<void>((resolve) => {
-    const scrollTarget = scrollContainer || document;
-    if ("onscrollend" in scrollTarget) {
-      scrollTarget.addEventListener("scrollend", resolve as any, {
-        once: true,
-      });
-      element.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-        inline: "nearest",
-      });
-    } else {
-      element.scrollIntoView({ block: "start", inline: "nearest" });
-      resolve();
-    }
-  });
-};
+var articleReaderQuery = matchMedia("(min-width: 960px)");
+var getArticleScrollContainer = () => articleReaderQuery.matches
+  ? document.querySelector<HTMLElement>("body.mainsection-scroll-page #main > article.article")
+  : null;
+var reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 // anchor
 _$$(
@@ -74,8 +46,12 @@ _$$(
       return;
     const a = document.createElement("a");
     a.href ? (a.href = element.src) : a.setAttribute("href", element.src);
-    a.dataset.pswpWidth = element.naturalWidth as any;
-    a.dataset.pswpHeight = element.naturalHeight as any;
+    const setDimensions = () => {
+      a.dataset.pswpWidth = String(element.naturalWidth);
+      a.dataset.pswpHeight = String(element.naturalHeight);
+    };
+    if (element.naturalWidth) setDimensions();
+    else element.addEventListener("load", setDimensions, { once: true });
     a.target = "_blank";
     a.classList.add("article-gallery-item");
     element.parentNode?.insertBefore(a, element);
@@ -94,81 +70,63 @@ _$$(".article-entry table").forEach((element) => {
   wrapper.appendChild(element);
 });
 
-// Mobile nav
-var isMobileNavAnim = false;
-var closeMobileNav = () => {
-  if (!document.body.classList.contains("mobile-nav-on"))
-    return false;
-  isMobileNavAnim = false;
-  document.body.classList.remove("mobile-nav-on");
-  _$("#mask").classList.add("hide");
-  return true;
+// Mobile navigation
+var mobileMenuToggle = document.querySelector<HTMLButtonElement>("#main-nav-toggle");
+var mobileMenu = document.querySelector<HTMLElement>("#mobile-nav");
+var mobileMenuClose = document.querySelector<HTMLButtonElement>(".mobile-nav-close");
+var pageWrap = document.querySelector<HTMLElement>("#wrap");
+var mobileMenuMask = _$("#mask");
+
+var setMobileMenu = (open: boolean, restoreFocus = true) => {
+  if (!mobileMenuToggle || !mobileMenu || !pageWrap) return;
+  document.body.classList.toggle("mobile-nav-on", open);
+  mobileMenuToggle.setAttribute("aria-expanded", String(open));
+  mobileMenu.inert = !open;
+  pageWrap.inert = open;
+  mobileMenuMask?.classList.toggle("hide", !open);
+  if (open) {
+    mobileMenuClose?.focus();
+  } else if (restoreFocus) {
+    mobileMenuToggle.focus();
+  }
 };
 
-_$("#main-nav-toggle")
-  ?.off("click")
-  .on("click", () => {
-    if (isMobileNavAnim) return;
-    isMobileNavAnim = true;
-    document.body.classList.toggle("mobile-nav-on");
-    _$("#mask").classList.remove("hide");
-    setTimeout(() => {
-      isMobileNavAnim = false;
-    }, 300);
-  });
-
-_$("#mask")
-  ?.off("click")
-  .on("click", () => {
-    closeMobileNav();
-  });
-
-_$("#mobile-nav .mobile-nav-close")
-  ?.off("click")
-  .on("click", () => {
-    closeMobileNav();
-  });
-
-_$$("#mobile-nav .mobile-toc-back").forEach((element) => {
-  element.off("click").on("click", (event) => {
+mobileMenuToggle?.off("click").on("click", () => setMobileMenu(true));
+mobileMenuMask?.off("click").on("click", () => setMobileMenu(false));
+mobileMenuClose?.off("click").on("click", () => setMobileMenu(false));
+mobileMenu?.off("keydown").on("keydown", (event: KeyboardEvent) => {
+  if (event.key === "Escape") {
     event.preventDefault();
-    closeMobileNav();
-  });
+    setMobileMenu(false);
+  }
+});
+mobileMenu?.off("click").on("click", (event: MouseEvent) => {
+  const link = (event.target as Element).closest("a");
+  if (link?.classList.contains("sidebar-menu-link-dummy") || link?.closest(".sidebar-toc-wrapper")) {
+    setMobileMenu(false, false);
+  }
 });
 
-_$$(".sidebar-toc-btn").forEach((element) => {
-  element.off("click").on("click", function () {
-    if (this.classList.contains("current")) return;
-    _$$(".sidebar-toc-btn").forEach((element) =>
-      element.classList.add("current"),
-    );
-    _$$(".sidebar-common-btn").forEach((element) =>
-      element.classList.remove("current"),
-    );
-    _$$(".sidebar-toc-sidebar").forEach((element) =>
-      element.classList.remove("hidden"),
-    );
-    _$$(".sidebar-common-sidebar").forEach((element) =>
-      element.classList.add("hidden"),
-    );
-  });
-});
+var onMobileMenuResize: (() => void) | undefined;
+if (onMobileMenuResize) window.removeEventListener("resize", onMobileMenuResize);
+onMobileMenuResize = () => {
+  if (articleReaderQuery.matches && document.body.classList.contains("mobile-nav-on")) {
+    setMobileMenu(false, false);
+    document.querySelector<HTMLElement>("#main")?.focus({ preventScroll: true });
+  }
+};
+window.addEventListener("resize", onMobileMenuResize);
 
-_$$(".sidebar-common-btn").forEach((element) => {
-  element.off("click").on("click", function () {
-    if (this.classList.contains("current")) return;
-    _$$(".sidebar-common-btn").forEach((element) =>
-      element.classList.add("current"),
-    );
-    _$$(".sidebar-toc-btn").forEach((element) =>
-      element.classList.remove("current"),
-    );
-    _$$(".sidebar-common-sidebar").forEach((element) =>
-      element.classList.remove("hidden"),
-    );
-    _$$(".sidebar-toc-sidebar").forEach((element) =>
-      element.classList.add("hidden"),
-    );
+_$$(".sidebar-btn-wrapper button").forEach((button) => {
+  button.off("click").on("click", () => {
+    const showToc = button.classList.contains("sidebar-toc-btn");
+    _$$(".sidebar-toc-btn, .sidebar-common-btn").forEach((element) => {
+      const current = element.classList.contains("sidebar-toc-btn") === showToc;
+      element.classList.toggle("current", current);
+      element.setAttribute("aria-pressed", String(current));
+    });
+    _$$(".sidebar-toc-sidebar").forEach((element) => element.classList.toggle("hidden", !showToc));
+    _$$(".sidebar-common-sidebar").forEach((element) => element.classList.toggle("hidden", showToc));
   });
 });
 
@@ -182,198 +140,82 @@ _$$(".sidebar-common-btn").forEach((element) => {
   });
 })();
 
-// lazyload
-(_$$(".article-entry img") as unknown as HTMLImageElement[]).forEach(
-  (element) => {
-    if (element.classList.contains("lazyload")) return;
-    element.classList.add("lazyload");
-    element.setAttribute("data-src", element.src);
-    element.setAttribute("data-sizes", "auto");
-    element.removeAttribute("src");
-  },
-);
-
-// to top
-var sidebarTop = _$(".sidebar-top");
+// Back to top uses the same scroll container as the reader.
+var updateBackToTop: (() => void) | undefined;
+if (updateBackToTop) {
+  window.removeEventListener("scroll", updateBackToTop, true);
+  window.removeEventListener("resize", updateBackToTop);
+}
+var sidebarTop = document.querySelector<HTMLButtonElement>(".sidebar-top");
 if (sidebarTop) {
-  sidebarTop.style.transition = "opacity 1s";
+  updateBackToTop = () => {
+    sidebarTop.hidden = (getArticleScrollContainer() || document.documentElement).scrollTop < 160;
+  };
+  window.addEventListener("scroll", updateBackToTop, { capture: true, passive: true });
+  window.addEventListener("resize", updateBackToTop);
+  updateBackToTop();
   sidebarTop.off("click").on("click", () => {
-    window.scrollTo({
-      top: 0,
-      behavior: "smooth",
-    });
+    const behavior = reducedMotion.matches ? "instant" : "smooth";
+    (getArticleScrollContainer() || window).scrollTo({ top: 0, behavior });
+    const title = document.querySelector<HTMLElement>("#main h1") || document.querySelector<HTMLElement>("#main");
+    if (title) title.tabIndex = -1;
+    title?.focus({ preventScroll: true });
   });
-  if (document.documentElement.scrollTop < 10) {
-    sidebarTop.style.opacity = "0";
+}
+
+// Native links handle fragments, history, and deep links. Scroll events only
+// update the active section in the two copies of the table of contents.
+var stopTrackingHeadings: (() => void) | undefined;
+stopTrackingHeadings?.();
+(() => {
+  const tocLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>(".sidebar-toc-wrapper a[href^='#']"));
+  const sections = new Map<HTMLElement, HTMLAnchorElement[]>();
+  for (const link of tocLinks) {
+    const section = document.getElementById(decodeURIComponent(link.hash.slice(1)));
+    if (!section) continue;
+    const links = sections.get(section) || [];
+    links.push(link);
+    sections.set(section, links);
   }
-}
+  if (!sections.size) return;
 
-var __sidebarTopScrollHandler;
-
-if (__sidebarTopScrollHandler) {
-  window.off("scroll", __sidebarTopScrollHandler);
-}
-
-__sidebarTopScrollHandler = () => {
-  const sidebarTop = _$(".sidebar-top")!;
-  if (document.documentElement.scrollTop < 10) {
-    sidebarTop.style.opacity = "0";
-  } else {
-    sidebarTop.style.opacity = "1";
-  }
-};
-
-window.on("scroll", __sidebarTopScrollHandler);
-
-// toc
-_$$("#mobile-nav #TableOfContents li").forEach((element) => {
-  element.off("click").on("click", () => {
-    closeMobileNav();
-  });
-});
-
-_$$("#mobile-nav .sidebar-menu-link-dummy").forEach((element) => {
-  element.off("click").on("click", () => {
-    if (isMobileNavAnim || !document.body.classList.contains("mobile-nav-on"))
-      return;
-    setTimeout(() => {
-      document.body.classList.remove("mobile-nav-on");
-      _$("#mask").classList.add("hide");
-    }, 200);
-  });
-});
-
-function tocInit() {
-  if (!_$("#sidebar")) return;
-  const scrollContainer = getArticleScrollContainer();
-  const navItems = (
-    getComputedStyle(_$("#sidebar")!).display === "block"
-      ? [..._$$("#sidebar .sidebar-toc-wrapper li")]
-      : [..._$$("#mobile-nav .sidebar-toc-wrapper li")]
-  ).filter((li) => li.querySelector("a"));
-  if (!navItems.length) return;
-
-  let activeLock = null;
-  let scrollDelta = 0;
-  let lastScrollTop = getScrollTop(scrollContainer);
-
-  const syncScrollDirection = () => {
-    const scrollTop = getScrollTop(scrollContainer);
-    scrollDelta = scrollTop - lastScrollTop;
-    window.diffY = scrollDelta;
-    lastScrollTop = scrollTop;
-  };
-
-  (scrollContainer || document).off("scroll", syncScrollDirection);
-  (scrollContainer || document).on("scroll", syncScrollDirection);
-  syncScrollDirection();
-
-  const anchorScroll = (event, index) => {
-    event.preventDefault();
-    const target = document.getElementById(
-      decodeURI(event.currentTarget.getAttribute("href")).slice(1),
-    );
-    activeLock = index;
-    scrollIntoViewAndWait(target!, scrollContainer).then(() => {
-      activateNavByIndex(index);
-      activeLock = null;
-    });
-  };
-
-  const sections = [...navItems].map((element, index) => {
-    const link = element.querySelector("a");
-    if (!link) return null;
-    link.off("click").on("click", (e) => anchorScroll(e, index));
-    const anchor = document.getElementById(
-      decodeURI(link.getAttribute("href")).slice(1),
-    );
-    if (!anchor) return null;
-    const alink = anchor.querySelector("a");
-    alink?.off("click").on("click", (e) => anchorScroll(e, index));
-    return anchor;
-  });
-
-  const activateNavByIndex = (index) => {
-    const target = navItems[index];
-
-    if (!target || target.classList.contains("current")) return;
-
-    _$$(".sidebar-toc-wrapper .current, .sidebar-toc-wrapper .active-parent").forEach((element) => {
-      element.classList.remove("current", "active-parent");
-    });
-
-    sections.forEach((element) => {
-      element?.classList.remove("active", "active-parent");
-    });
-
-    target.classList.add("current");
-    sections[index]?.classList.add("active");
-
-    let parent = target.parentNode as HTMLElement;
-
-    while (!parent.matches(".sidebar-toc-sidebar")) {
-      if (parent.matches("li")) {
-        parent.classList.add("active-parent");
-        const t = document.getElementById(
-          decodeURI(parent.querySelector("a").getAttribute("href").slice(1)),
-        );
-        if (t) {
-          t.classList.add("active-parent");
-        }
-      }
-      parent = parent.parentNode as HTMLElement;
+  let active: HTMLElement | undefined;
+  let frame = 0;
+  const update = () => {
+    frame = 0;
+    const offset = (getArticleScrollContainer()?.getBoundingClientRect().top
+      ?? _$("#header-nav")?.getBoundingClientRect().bottom ?? 0) + 24;
+    let current = sections.keys().next().value;
+    for (const heading of sections.keys()) {
+      if (heading.getBoundingClientRect().top > offset) break;
+      current = heading;
     }
+    if (current === active) return;
 
-    const tocWrapper = _$(".sidebar-toc-wrapper") as HTMLElement | null;
-    if (tocWrapper) {
-      const targetTop = target.getBoundingClientRect().top - tocWrapper.getBoundingClientRect().top + tocWrapper.scrollTop;
-      tocWrapper.scrollTo({
-        top: targetTop - tocWrapper.offsetHeight / 2,
-        behavior: "smooth",
-      });
+    for (const link of sections.get(active) || []) {
+      link.removeAttribute("aria-current");
+      link.closest("li")?.classList.remove("current");
     }
+    for (const link of sections.get(current) || []) {
+      link.setAttribute("aria-current", "location");
+      link.closest("li")?.classList.add("current");
+    }
+    active = current;
   };
-
-  const findIndex = (entries) => {
-    let index = 0;
-    let entry = entries[index];
-
-    if (entry.boundingClientRect.top > 0) {
-      index = sections.indexOf(entry.target);
-      return index === 0 ? 0 : index - 1;
-    }
-    for (; index < entries.length; index++) {
-      if (entries[index].boundingClientRect.top <= 0) {
-        entry = entries[index];
-      } else {
-        return sections.indexOf(entry.target);
-      }
-    }
-    return sections.indexOf(entry.target);
+  const scheduleUpdate = () => {
+    if (!frame) frame = requestAnimationFrame(update);
   };
-
-  const observer = new IntersectionObserver(
-    (entries) => {
-      const index = Math.max(0, findIndex(entries) + (scrollDelta > 0 ? 1 : 0));
-      if (activeLock === null) {
-        activateNavByIndex(index);
-      }
-    },
-    {
-      root: scrollContainer || null,
-      rootMargin: "0px 0px -72% 0px",
-      threshold: 0,
-    },
-  );
-
-  sections.forEach((element) => {
-    element && observer.observe(element);
-  });
-
-  activateNavByIndex(0);
-}
-
-tocInit();
+  window.addEventListener("scroll", scheduleUpdate, { capture: true, passive: true });
+  window.addEventListener("resize", scheduleUpdate);
+  window.addEventListener("load", scheduleUpdate, { once: true });
+  stopTrackingHeadings = () => {
+    cancelAnimationFrame(frame);
+    window.removeEventListener("scroll", scheduleUpdate, true);
+    window.removeEventListener("resize", scheduleUpdate);
+    window.removeEventListener("load", scheduleUpdate);
+  };
+  update();
+})();
 
 _$(".sponsor-button")
   ?.off("click")

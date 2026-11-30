@@ -1,7 +1,7 @@
 <!doctype html>
 {{- $isLanding := or .IsHome (eq .RelPermalink "/") (eq .Permalink .Site.BaseURL) -}}
 {{- $isAboutPage := eq .RelPermalink "/about/" -}}
-{{- $hideHero := or $isLanding $isAboutPage (eq .Params.header false) -}}
+{{- $hideHero := or $isLanding $isAboutPage (and .IsPage (in .Site.Params.mainSections .Type)) (eq .Params.header false) -}}
 <html
   lang="{{ .Site.Language.LanguageCode }}" 
   {{ if eq .Site.Params.dark_mode.enable true -}}
@@ -49,6 +49,7 @@
     {{- partialCached "loader.html" . -}}
     <div id="container">
       <div id="wrap">
+        <a class="skip-link" href="#main">Skip to content</a>
         {{- partial "header.html" . -}}
         {{- /* Backward compatibility */ -}}
         {{- $globalSidebar := .Site.Params.sidebar -}}
@@ -60,21 +61,27 @@
           {{- $pageSidebar = $pageSidebar.position -}}
         {{- end -}}
         <div id="content"
-          aria-label="Page content"
           {{ if or (and (eq $globalSidebar "left") (eq $pageSidebar nil)) (eq $pageSidebar "left") }}class="sidebar-left"{{ end }}
           {{ if or (and (eq $globalSidebar "right") (eq $pageSidebar nil)) (eq $pageSidebar "right") }}class="sidebar-right"{{ end }}  >
           {{- partial "sidebar.html" . -}}
-          <section id="main" aria-label="Main content">{{ block "main" . }}{{ end }}</section>
+          <main id="main" tabindex="-1">
+            {{- if and $hideHero (not .IsPage) (not .IsHome) -}}
+              <header class="page-intro">
+                <h1>{{ .Title }}</h1>
+                {{- with .Description }}<p>{{ . }}</p>{{ end -}}
+              </header>
+            {{- end -}}
+            {{ block "main" . }}{{ end }}
+          </main>
         </div>
         {{- partialCached "footer.html" . -}}
         {{- if .Site.Params.top.enable -}}
-          <div class="sidebar-top">
-            <div class="sidebar-top-taichi {{ if .Site.Params.top.icon.rotate }}rotate{{ end }}"></div>
-            <div class="arrow-up"></div>
-          </div>
+          <button type="button" class="sidebar-top" aria-label="Back to top" hidden>
+            <span class="arrow-up" aria-hidden="true"></span>
+          </button>
         {{- end -}}
-        <div id="mask" class="hide" aria-hidden="true" style="opacity: 0; visibility: hidden;"></div>
       </div>
+      <div id="mask" class="hide" aria-hidden="true"></div>
       {{- partial "mobilebar.html" . -}}
     </div>
     {{- if .Site.Params.algolia_search.enable -}}

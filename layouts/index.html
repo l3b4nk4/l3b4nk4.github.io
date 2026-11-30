@@ -1,4 +1,8 @@
 {{- define "main" -}}
+  <header class="page-intro">
+    <h1>{{ .Site.Title }}</h1>
+    <p>{{ .Site.Params.description }}</p>
+  </header>
   {{- $ctx := . -}}
   {{- $pageSize := 0 -}}
   {{- $homePages := where .Site.RegularPages "Section" "in" .Site.Params.mainSections -}}
