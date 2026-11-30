@@ -10,16 +10,11 @@ var getRealPath = (pathname = window.location.pathname, desc = false) => {
   }
 };
 
-var getArticleScrollContainer = () =>
-  document.querySelector(
+var getArticleScrollContainer = () => {
+  const article = document.querySelector<HTMLElement>(
     "body.mainsection-scroll-page #main > article.article",
-  ) as HTMLElement | null;
-
-var getScrollTop = (scrollContainer?: HTMLElement | null) => {
-  if (scrollContainer) {
-    return scrollContainer.scrollTop;
-  }
-  return document.documentElement.scrollTop || document.body.scrollTop;
+  );
+  return article && getComputedStyle(article).overflowY === "auto" ? article : null;
 };
 
 var scrollIntoViewAndWait = (
@@ -28,19 +23,21 @@ var scrollIntoViewAndWait = (
 ) => {
   return new Promise<void>((resolve) => {
     const scrollTarget = scrollContainer || document;
-    if ("onscrollend" in scrollTarget) {
-      scrollTarget.addEventListener("scrollend", resolve as any, {
-        once: true,
-      });
-      element.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-        inline: "nearest",
-      });
-    } else {
-      element.scrollIntoView({ block: "start", inline: "nearest" });
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches || !("onscrollend" in scrollTarget)) {
+      element.scrollIntoView({ behavior: "instant", block: "start", inline: "nearest" });
       resolve();
+      return;
     }
+
+    const finish = () => {
+      window.clearTimeout(timeout);
+      scrollTarget.removeEventListener("scrollend", finish);
+      resolve();
+    };
+    // A heading already at its destination does not fire scrollend.
+    const timeout = window.setTimeout(finish, 1000);
+    scrollTarget.addEventListener("scrollend", finish);
+    element.scrollIntoView({ behavior: "smooth", block: "start", inline: "nearest" });
   });
 };
 
@@ -136,39 +133,21 @@ _$$("#mobile-nav .mobile-toc-back").forEach((element) => {
   });
 });
 
-_$$(".sidebar-toc-btn").forEach((element) => {
-  element.off("click").on("click", function () {
-    if (this.classList.contains("current")) return;
-    _$$(".sidebar-toc-btn").forEach((element) =>
-      element.classList.add("current"),
-    );
-    _$$(".sidebar-common-btn").forEach((element) =>
-      element.classList.remove("current"),
-    );
-    _$$(".sidebar-toc-sidebar").forEach((element) =>
-      element.classList.remove("hidden"),
-    );
-    _$$(".sidebar-common-sidebar").forEach((element) =>
-      element.classList.add("hidden"),
-    );
-  });
-});
+var sidebarViewButtons = _$$(".sidebar-btn-wrapper button");
+sidebarViewButtons.forEach((button) => {
+  button.off("click").on("click", () => {
+    if (button.getAttribute("aria-pressed") === "true") return;
 
-_$$(".sidebar-common-btn").forEach((element) => {
-  element.off("click").on("click", function () {
-    if (this.classList.contains("current")) return;
-    _$$(".sidebar-common-btn").forEach((element) =>
-      element.classList.add("current"),
-    );
-    _$$(".sidebar-toc-btn").forEach((element) =>
-      element.classList.remove("current"),
-    );
-    _$$(".sidebar-common-sidebar").forEach((element) =>
-      element.classList.remove("hidden"),
-    );
-    _$$(".sidebar-toc-sidebar").forEach((element) =>
-      element.classList.add("hidden"),
-    );
+    const showContents = button.matches(".sidebar-toc-btn");
+    sidebarViewButtons.forEach((viewButton) => {
+      const selected = viewButton.matches(".sidebar-toc-btn") === showContents;
+      viewButton.classList.toggle("current", selected);
+      viewButton.setAttribute("aria-pressed", String(selected));
+    });
+    _$$(".sidebar-toc-sidebar, .sidebar-common-sidebar").forEach((panel) => {
+      const showPanel = panel.matches(".sidebar-toc-sidebar") === showContents;
+      panel.classList.toggle("hidden", !showPanel);
+    });
   });
 });
 
@@ -225,13 +204,6 @@ __sidebarTopScrollHandler = () => {
 
 window.on("scroll", __sidebarTopScrollHandler);
 
-// toc
-_$$("#mobile-nav #TableOfContents li").forEach((element) => {
-  element.off("click").on("click", () => {
-    closeMobileNav();
-  });
-});
-
 _$$("#mobile-nav .sidebar-menu-link-dummy").forEach((element) => {
   element.off("click").on("click", () => {
     if (isMobileNavAnim || !document.body.classList.contains("mobile-nav-on"))
@@ -243,134 +215,104 @@ _$$("#mobile-nav .sidebar-menu-link-dummy").forEach((element) => {
   });
 });
 
+var tocScrollController: AbortController | undefined;
 function tocInit() {
-  if (!_$("#sidebar")) return;
-  const scrollContainer = getArticleScrollContainer();
-  const navItems = (
-    getComputedStyle(_$("#sidebar")!).display === "block"
-      ? [..._$$("#sidebar .sidebar-toc-wrapper li")]
-      : [..._$$("#mobile-nav .sidebar-toc-wrapper li")]
-  ).filter((li) => li.querySelector("a"));
-  if (!navItems.length) return;
-
-  let activeLock = null;
-  let scrollDelta = 0;
-  let lastScrollTop = getScrollTop(scrollContainer);
-
-  const syncScrollDirection = () => {
-    const scrollTop = getScrollTop(scrollContainer);
-    scrollDelta = scrollTop - lastScrollTop;
-    window.diffY = scrollDelta;
-    lastScrollTop = scrollTop;
-  };
-
-  (scrollContainer || document).off("scroll", syncScrollDirection);
-  (scrollContainer || document).on("scroll", syncScrollDirection);
-  syncScrollDirection();
-
-  const anchorScroll = (event, index) => {
-    event.preventDefault();
-    const target = document.getElementById(
-      decodeURI(event.currentTarget.getAttribute("href")).slice(1),
-    );
-    activeLock = index;
-    scrollIntoViewAndWait(target!, scrollContainer).then(() => {
-      activateNavByIndex(index);
-      activeLock = null;
-    });
-  };
-
-  const sections = [...navItems].map((element, index) => {
-    const link = element.querySelector("a");
-    if (!link) return null;
-    link.off("click").on("click", (e) => anchorScroll(e, index));
-    const anchor = document.getElementById(
-      decodeURI(link.getAttribute("href")).slice(1),
-    );
-    if (!anchor) return null;
-    const alink = anchor.querySelector("a");
-    alink?.off("click").on("click", (e) => anchorScroll(e, index));
-    return anchor;
+  tocScrollController?.abort();
+  const linksByHeading = new Map<HTMLElement, HTMLAnchorElement[]>();
+  _$$<HTMLAnchorElement>(".sidebar-toc-wrapper li > a").forEach((link) => {
+    const heading = document.getElementById(decodeURI(link.hash).slice(1));
+    if (!heading) return;
+    const links = linksByHeading.get(heading) ?? [];
+    links.push(link);
+    linksByHeading.set(heading, links);
   });
+  const headings = [...linksByHeading.keys()];
+  if (!headings.length) return;
 
-  const activateNavByIndex = (index) => {
-    const target = navItems[index];
-
-    if (!target || target.classList.contains("current")) return;
+  let currentHeading: HTMLElement | undefined;
+  let pendingScroll: Promise<void> | null = null;
+  const activateHeading = (heading: HTMLElement) => {
+    if (currentHeading === heading) return;
+    currentHeading = heading;
 
     _$$(".sidebar-toc-wrapper .current, .sidebar-toc-wrapper .active-parent").forEach((element) => {
       element.classList.remove("current", "active-parent");
+      element.querySelector(":scope > a")?.removeAttribute("aria-current");
+    });
+    headings.forEach((element) => {
+      element.classList.remove("active", "active-parent");
     });
 
-    sections.forEach((element) => {
-      element?.classList.remove("active", "active-parent");
-    });
+    heading.classList.add("active");
+    for (const link of linksByHeading.get(heading) ?? []) {
+      link.parentElement?.classList.add("current");
+      link.setAttribute("aria-current", "location");
 
-    target.classList.add("current");
-    sections[index]?.classList.add("active");
-
-    let parent = target.parentNode as HTMLElement;
-
-    while (!parent.matches(".sidebar-toc-sidebar")) {
-      if (parent.matches("li")) {
+      let parent = link.parentElement?.parentElement?.closest("li");
+      while (parent) {
         parent.classList.add("active-parent");
-        const t = document.getElementById(
-          decodeURI(parent.querySelector("a").getAttribute("href").slice(1)),
-        );
-        if (t) {
-          t.classList.add("active-parent");
+        const parentLink = parent.querySelector<HTMLAnchorElement>(":scope > a");
+        if (parentLink) {
+          const parentHeading = document.getElementById(decodeURI(parentLink.hash).slice(1));
+          parentHeading?.classList.add("active-parent");
         }
+        parent = parent.parentElement?.closest("li");
       }
-      parent = parent.parentNode as HTMLElement;
-    }
 
-    const tocWrapper = _$(".sidebar-toc-wrapper") as HTMLElement | null;
-    if (tocWrapper) {
-      const targetTop = target.getBoundingClientRect().top - tocWrapper.getBoundingClientRect().top + tocWrapper.scrollTop;
-      tocWrapper.scrollTo({
-        top: targetTop - tocWrapper.offsetHeight / 2,
-        behavior: "smooth",
+      const tocWrapper = link.closest<HTMLElement>(".sidebar-toc-wrapper");
+      if (tocWrapper?.clientHeight) {
+        const row = link.getBoundingClientRect();
+        const viewport = tocWrapper.getBoundingClientRect();
+        if (row.top < viewport.top) tocWrapper.scrollBy(0, row.top - viewport.top);
+        else if (row.bottom > viewport.bottom) tocWrapper.scrollBy(0, row.bottom - viewport.bottom);
+      }
+    }
+  };
+
+  for (const [heading, links] of linksByHeading) {
+    const followLink = (event: MouseEvent) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if ((event.currentTarget as Element).closest("#mobile-nav")) closeMobileNav();
+      activateHeading(heading);
+      const scroll = scrollIntoViewAndWait(heading, getArticleScrollContainer());
+      pendingScroll = scroll;
+      scroll.then(() => {
+        if (pendingScroll === scroll) pendingScroll = null;
       });
-    }
-  };
+    };
+    links.forEach((link) => link.off("click").on("click", followLink));
+    heading.querySelector(".header-anchor")?.off("click").on("click", followLink);
+  }
 
-  const findIndex = (entries) => {
-    let index = 0;
-    let entry = entries[index];
+  tocScrollController = new AbortController();
+  const { signal } = tocScrollController;
+  let frame = 0;
+  const updateCurrent = () => {
+    if (frame || pendingScroll) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (signal.aborted || pendingScroll) return;
 
-    if (entry.boundingClientRect.top > 0) {
-      index = sections.indexOf(entry.target);
-      return index === 0 ? 0 : index - 1;
-    }
-    for (; index < entries.length; index++) {
-      if (entries[index].boundingClientRect.top <= 0) {
-        entry = entries[index];
-      } else {
-        return sections.indexOf(entry.target);
+      const scrollContainer = getArticleScrollContainer();
+      const top = scrollContainer?.getBoundingClientRect().top ?? 0;
+      const scrollMargin = parseFloat(getComputedStyle(headings[0]).scrollMarginTop);
+      const activeLine = top + scrollMargin + 8;
+      let heading = headings[0];
+      for (const section of headings) {
+        if (section.getBoundingClientRect().top > activeLine) break;
+        heading = section;
       }
-    }
-    return sections.indexOf(entry.target);
+      activateHeading(heading);
+    });
   };
-
-  const observer = new IntersectionObserver(
-    (entries) => {
-      const index = Math.max(0, findIndex(entries) + (scrollDelta > 0 ? 1 : 0));
-      if (activeLock === null) {
-        activateNavByIndex(index);
-      }
-    },
-    {
-      root: scrollContainer || null,
-      rootMargin: "0px 0px -72% 0px",
-      threshold: 0,
-    },
-  );
-
-  sections.forEach((element) => {
-    element && observer.observe(element);
-  });
-
-  activateNavByIndex(0);
+  document.addEventListener("scroll", (event) => {
+    if (event.target === document || event.target === getArticleScrollContainer()) {
+      updateCurrent();
+    }
+  }, { capture: true, passive: true, signal });
+  window.addEventListener("resize", updateCurrent, { passive: true, signal });
+  updateCurrent();
 }
 
 tocInit();

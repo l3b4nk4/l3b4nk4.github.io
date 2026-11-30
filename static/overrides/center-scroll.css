@@ -519,22 +519,10 @@ body.no-hero-page .post-wrap.text-card.compact-home .post-article {
     min-height: 0;
   }
 
-  body.mainsection-scroll-page .sidebar-toc-wrapper,
   body.mainsection-scroll-page .sidebar-common-sidebar {
     overflow-y: auto;
     overflow-x: hidden;
     padding-right: 4px;
-  }
-
-  body.mainsection-scroll-page .sidebar-btn-wrapper {
-    flex-shrink: 0;
-    margin-top: 8px;
-    padding: 8px 0 14px;
-  }
-
-  body.mainsection-scroll-page .sidebar-btn-wrapper .sidebar-toc-btn,
-  body.mainsection-scroll-page .sidebar-btn-wrapper .sidebar-common-btn {
-    margin: 0 10px;
   }
 }
 
@@ -558,54 +546,202 @@ body.no-hero-page .post-wrap.text-card.compact-home .post-article {
   display: none;
 }
 
-.sidebar-toc-wrapper .current {
-  scroll-margin-block: 40%;
+/* Post contents */
+:is(.sidebar-toc-sidebar, .sidebar-btn-wrapper) {
+  --toc-ink: var(--highlight-foreground);
+  --toc-accent: color-mix(in srgb, var(--red-0) 84%, var(--toc-ink));
+  --toc-hover: color-mix(in srgb, var(--toc-accent) 9%, transparent);
+  --toc-selected: color-mix(in srgb, var(--toc-accent) 15%, transparent);
+  --toc-selected-border: color-mix(in srgb, var(--toc-accent) 42%, transparent);
+}
+
+[data-theme="dark"] :is(.sidebar-toc-sidebar, .sidebar-btn-wrapper) {
+  --toc-accent: var(--highlight-aqua);
+}
+
+#sidebar .sidebar-wrap:has(.sidebar-toc-sidebar:not(.hidden)) {
+  background: var(--highlight-nav);
+}
+
+#mobile-nav .sidebar-wrap:has(.sidebar-toc-sidebar:not(.hidden)) {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.sidebar-toc-sidebar .toc-title {
+  flex-shrink: 0;
+  padding: 8px 11px 10px;
+  color: var(--toc-ink);
+  font-size: 1rem;
+  letter-spacing: 0.01em;
+  line-height: 1.4;
 }
 
 .sidebar-toc-wrapper {
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--highlight-scrollbar) transparent;
   scroll-behavior: smooth;
 }
 
-/* TOC bar: hide phantom empty entries Hugo emits when heading levels are
-   skipped (e.g. an h2 followed directly by an h4 below endLevel) */
+/* Hugo can emit empty entries when the article skips heading levels. */
 .sidebar-toc-wrapper li:not(:has(a)),
 .sidebar-toc-wrapper ul:not(:has(a)),
 .sidebar-toc-wrapper ol:not(:has(a)) {
   display: none;
 }
 
-/* TOC bar: resilient text — wrap long headings instead of truncating them */
-.sidebar-toc-wrapper li {
+.sidebar-toc-wrapper li,
+.sidebar-toc-wrapper li:hover,
+.sidebar-toc-wrapper .current,
+.sidebar-toc-wrapper .active-parent {
+  margin: 0 0 3px;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
   white-space: normal;
   overflow: visible;
-  text-overflow: clip;
+  transition: none;
+}
+
+.sidebar-toc-wrapper li::before {
+  content: none;
+}
+
+.sidebar-toc-wrapper li > :is(ul, ol) {
+  margin-inline-start: 12px;
+}
+
+.sidebar-toc-wrapper li:not(.active-parent, .current) > :is(ul, ol) {
+  visibility: hidden;
 }
 
 .sidebar-toc-wrapper li > a {
-  display: inline-block;
-  vertical-align: middle;
-  max-width: calc(100% - 22px);
+  box-sizing: border-box;
+  display: block;
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: var(--toc-ink);
+  opacity: 1;
+  font-size: 0.925rem;
   line-height: 1.4;
   overflow-wrap: anywhere;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
-/* TOC bar: visible keyboard focus state */
-.sidebar-toc-wrapper a:focus-visible {
-  outline: 2px solid var(--red-2);
-  outline-offset: 2px;
-  border-radius: 6px;
-  opacity: 1;
+.sidebar-toc-wrapper .active-parent > a {
+  color: var(--toc-accent);
 }
 
-/* TOC bar: honor reduced-motion preference */
+.sidebar-toc-wrapper li:not(.current) > a:hover,
+.sidebar-btn-wrapper button[aria-pressed="false"]:hover,
+#mobile-nav .mobile-toc-back:hover {
+  background: var(--toc-hover);
+  color: var(--toc-accent);
+}
+
+.sidebar-btn-wrapper {
+  box-sizing: border-box;
+  width: calc(100% - 40px);
+  flex-shrink: 0;
+  gap: 8px;
+  margin: 12px auto 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--site-card-border);
+}
+
+.sidebar-btn-wrapper :is(.sidebar-toc-btn, .sidebar-common-btn),
+[data-theme="dark"] .sidebar-btn-wrapper :is(.sidebar-toc-btn, .sidebar-common-btn) {
+  width: auto;
+  height: auto;
+  min-height: 44px;
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--toc-ink);
+  filter: none;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  will-change: auto;
+}
+
+.sidebar-toc-wrapper .current > a,
+.sidebar-btn-wrapper :is(.sidebar-toc-btn, .sidebar-common-btn)[aria-pressed="true"] {
+  border-color: var(--toc-selected-border);
+  background: var(--toc-selected);
+  color: var(--toc-accent);
+  font-weight: 700;
+}
+
+.sidebar-btn-wrapper button::before {
+  content: none;
+}
+
+.sidebar-btn-wrapper :is(.sidebar-toc-btn, .sidebar-common-btn):hover {
+  transform: none;
+}
+
+#mobile-nav .mobile-toc-back {
+  min-height: 44px;
+  color: var(--toc-accent);
+  box-shadow: none;
+}
+
+.sidebar-toc-wrapper a:focus-visible,
+.sidebar-btn-wrapper button:focus-visible,
+#mobile-nav .mobile-toc-back:focus-visible {
+  outline: 2px solid var(--toc-accent);
+  outline-offset: -2px;
+}
+
+@media (pointer: coarse), (max-width: 959px) {
+  .sidebar-toc-wrapper li > a {
+    min-height: 44px;
+    padding-block: 10px;
+  }
+}
+
+@media (max-width: 959px) {
+  body.mainsection-scroll-page:has(#mobile-nav .sidebar-toc-sidebar) #main-nav-toggle {
+    display: block;
+  }
+
+  body.mainsection-scroll-page .article-entry :is(h2[id], h3[id]) {
+    scroll-margin-top: 72px;
+  }
+
+  #mobile-nav:has(.sidebar-toc-sidebar) {
+    visibility: hidden;
+    transition: left 0.3s, visibility 0s 0.3s;
+  }
+
+  .mobile-nav-on #mobile-nav:has(.sidebar-toc-sidebar) {
+    visibility: visible;
+    transition: left 0.3s;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sidebar-toc-wrapper,
-  .sidebar-toc-wrapper li,
-  .sidebar-toc-wrapper li:before,
-  .sidebar-toc-wrapper a,
-  .sidebar-toc-wrapper nav ul,
-  .sidebar-toc-wrapper nav ol {
-    transition: none !important;
-    scroll-behavior: auto !important;
+  .sidebar-toc-wrapper li > a,
+  .sidebar-toc-wrapper nav :is(ul, ol),
+  .sidebar-btn-wrapper :is(.sidebar-toc-btn, .sidebar-common-btn),
+  [data-theme="dark"] .sidebar-btn-wrapper :is(.sidebar-toc-btn, .sidebar-common-btn),
+  #mobile-nav:has(.sidebar-toc-sidebar),
+  .mobile-nav-on #mobile-nav:has(.sidebar-toc-sidebar) {
+    transition: none;
+    scroll-behavior: auto;
   }
 }
