@@ -2,12 +2,13 @@
 {{- $isArticle := in .Site.Params.mainSections .Type -}}
 {{- $isLanding := or .IsHome (eq .RelPermalink "/") (eq .Permalink .Site.BaseURL) -}}
 {{- $isAboutPage := eq .RelPermalink "/about/" -}}
-{{- $hideHero := or $isLanding $isAboutPage (eq .Params.header false) -}}
+{{- $hideHero := or $isLanding $isAboutPage (and .IsPage (in .Site.Params.mainSections .Type)) (eq .Params.header false) -}}
 {{- if .Site.Params.menu -}}
   <div id="header-nav">
     <nav id="main-nav" aria-label="Primary navigation">
       {{- range .Site.Params.menu -}}
-        <a class="main-nav-link-wrap" href="{{ .url | relLangURL }}">
+        {{- $url := .url | relLangURL -}}
+        <a class="main-nav-link-wrap" href="{{ $url }}"{{ if eq (strings.TrimSuffix "/" $.RelPermalink) (strings.TrimSuffix "/" $url) }} aria-current="page"{{ end }}>
           {{- if ne .icon false -}}
             <div class='main-nav-icon icon {{ if or (and (eq .icon "e62b") ($params.icon_font)) (and (eq .icon "f6ad") (not $params.icon_font)) (not .icon) }}rotate{{ end }}'>
               {{- if .icon -}}
@@ -28,7 +29,7 @@
           <span class="main-nav-link">{{ i18n .name }}</span>
         </a>
       {{- end -}}
-      <a id="main-nav-toggle" class="nav-icon" aria-label="Toggle navigation" role="button"></a>
+      <button id="main-nav-toggle" type="button" aria-controls="mobile-nav" aria-expanded="false">Menu</button>
     </nav>
     <nav id="sub-nav" aria-label="Secondary navigation">
       {{- if .Site.Params.algolia_search.enable -}}

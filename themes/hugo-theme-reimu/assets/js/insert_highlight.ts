@@ -6,7 +6,7 @@
       <div class="code-lang">TEXT</div>
     </div>
     <div class="code-right-wrap">
-      <button type="button" class="code-copy icon-copy" aria-label="Copy code" title="Copy code"></button>
+      <button type="button" class="code-copy" aria-label="Copy code" title="Copy code">Copy</button>
       <button type="button" class="code-expand" aria-label="Toggle code block" title="Toggle code block">
         <span class="code-expand-chevron" aria-hidden="true"></span>
       </button>
@@ -68,7 +68,7 @@
       codeLink.innerText = linkText || url;
       codeFigcaptionBottom.classList.add("has-link");
     } else {
-      codeLink.setAttribute("href", "");
+      codeLink.removeAttribute("href");
       codeLink.innerText = "";
       codeFigcaptionBottom.classList.remove("has-link");
     }

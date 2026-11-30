@@ -2,7 +2,7 @@
   {{- if .Site.Params.injector.sidebar_begin -}}
     {{- .Site.Params.injector.sidebar_begin | safeHTML -}}
   {{- end -}}
-  <div class="sidebar-wrapper-container {{ if in .Site.Params.mainSections .Type }}sticky{{ end }}">
+  <div class="sidebar-wrapper-container {{ if and .IsPage (in .Site.Params.mainSections .Type) }}sticky{{ end }}">
   {{- if or (eq .Site.Params.player.position "before_sidebar") (not .Site.Params.player.position) -}}
     {{- if and .Site.Params.player.aplayer.enable (not .Site.Params.player.meting.enable) (not .Site.Params.player.aplayer.options.fixed) -}}
       <div id="aplayer" theme="var(--color-link)" data-aos="{{ .Site.Params.animation.options.home.sidebar }}"></div>
@@ -37,18 +37,18 @@
       class="sidebar-wrap"
       data-aos="{{ .Site.Params.animation.options.home.sidebar }}"
     >
-      {{- if in .Site.Params.mainSections .Type -}}
+      {{- if and .IsPage (in .Site.Params.mainSections .Type) -}}
         {{- if eq .Params.toc false -}}
           {{- partial "sidebar/commonBar.html" (dict "ctx" . "mobile" false) -}}
         {{- else if and (ne .Params.toc true) (eq .Site.Params.toc false) -}}
           {{- partial "sidebar/commonBar.html" (dict "ctx" . "mobile" false) -}}
         {{- else if not $showCommonSidebar -}}
           <div class="sidebar-toc-sidebar" style="margin-bottom: 10px;">
-            {{- partial "sidebar/tocBar.html" . -}}
+            {{- partial "sidebar/tocBar.html" (dict "page" . "id" "table-of-contents") -}}
           </div>
         {{- else -}}
           <div class="sidebar-toc-sidebar">
-            {{- partial "sidebar/tocBar.html" . -}}
+            {{- partial "sidebar/tocBar.html" (dict "page" . "id" "table-of-contents") -}}
           </div>
           <div class="sidebar-common-sidebar hidden">
             {{- partial "sidebar/commonBar.html" (dict "ctx" . "mobile" false) -}}
@@ -58,14 +58,14 @@
         {{- partial "sidebar/commonBar.html" (dict "ctx" . "mobile" false) -}}
       {{- end -}}
 
-      {{- if in .Site.Params.mainSections .Type -}}
+      {{- if and .IsPage (in .Site.Params.mainSections .Type) -}}
         {{- if eq .Params.toc false -}}
         {{- else if and (ne .Params.toc true) (eq .Site.Params.toc false) -}}
         {{- else if not $showCommonSidebar -}}
         {{- else -}}
           <div class="sidebar-btn-wrapper" style="position:static">
-            <div class="sidebar-toc-btn current"></div>
-            <div class="sidebar-common-btn"></div>
+            <button type="button" class="sidebar-toc-btn current" aria-pressed="true">Contents</button>
+            <button type="button" class="sidebar-common-btn" aria-pressed="false">Profile</button>
           </div>
         {{- end -}}
       {{- end -}}

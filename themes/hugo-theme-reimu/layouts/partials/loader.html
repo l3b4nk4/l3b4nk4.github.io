@@ -60,9 +60,9 @@
 {{- end -}}
 
 <div id="copy-tooltip"></div>
-<div id="lang-tooltip">
-{{ i18n "multi_language.not_found" }}
-</div>
+{{- if hugo.IsMultilingual }}
+  <div id="lang-tooltip" role="status">{{ i18n "multi_language.not_found" }}</div>
+{{- end }}
 <div id="heatmap-tooltip"></div>
 
 {{- if .Site.Params.service_worker.enable -}}

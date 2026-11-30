@@ -26,24 +26,14 @@
   {{- end -}}
 {{- end -}}
 {{- $avatarPath := printf "%s%s" ("avatar/" | relURL) $params.avatar -}}
-{{- $avatarVersion := now.Unix -}}
-{{- $avatarSrc := printf "%s?v=%d" $avatarPath $avatarVersion -}}
-{{- $avatarExt := lower (path.Ext $params.avatar) -}}
 <div class="sidebar-profile-card">
   <div class="sidebar-author">
-    {{- if eq $avatarExt ".gif" -}}
-      <img
-        src="{{ $avatarSrc }}"
-        alt="{{ $params.author }}"
-      />
-    {{- else -}}
-      <img
-        data-src="{{ $avatarSrc }}"
-        data-sizes="auto"
-        alt="{{ $params.author }}"
-        class="lazyload"
-      />
-    {{- end -}}
+    <picture>
+      {{- if eq $params.avatar "avatar.gif" -}}
+        <source media="(prefers-reduced-motion: reduce)" srcset="{{ "avatar/avatar.png" | relURL }}">
+      {{- end -}}
+      <img src="{{ $avatarPath }}" alt="" decoding="async">
+    </picture>
     <div class="sidebar-author-name">{{ $params.author }}</div>
   </div>
 </div>
@@ -55,15 +45,8 @@
 </div>
 <div class="sidebar-social" {{ if not $showSidebarMenu }}style="margin-bottom: 20px;"{{ end }}>
   {{- range $name, $url := $params.social -}}
-    <div class="icon-{{ $name }} sidebar-social-icon">
-      <a
-        href="{{ $url }}"
-        itemprop="url"
-        target="_blank"
-        aria-label="{{ $name }}"
-        rel="noopener nofollow noreferrer"
-      ></a>
-    </div>
+    {{- $label := index (dict "github" "GitHub" "linkedin" "LinkedIn") $name | default (humanize $name) -}}
+    <a class="sidebar-social-link" href="{{ $url }}" target="_blank" rel="noopener noreferrer">{{ $label }}</a>
   {{- end -}}
 </div>
 {{- if $showSidebarMenu -}}

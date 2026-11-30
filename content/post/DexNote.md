@@ -111,7 +111,7 @@ Then `window.foo` returns that `<img>` element — without any JavaScript having
 
 This becomes a security issue when **JavaScript code reads from `window.*` properties that were never explicitly initialized**. An attacker who can inject HTML (even sanitized HTML that strips all scripts) can "clobber" those properties with DOM elements and influence the code's behavior.
 
-#### Why app.js is vulnerable
+### Why app.js is vulnerable
 
 Look at the target code:
 
@@ -128,7 +128,7 @@ The code reads `window.THEME` — but **`THEME` is never defined anywhere in the
 
 But if an attacker can inject an HTML element with `id="THEME"` into the DOM, then `window.THEME` is no longer `undefined` — it's that element. And if `theme.redirect` is truthy, the code navigates the browser to whatever value it holds.
 
-#### Clobbering a nested property
+### Clobbering a nested property
 
 The tricky part: we don't just need `window.THEME` to exist — we need `window.THEME.redirect` to be truthy and to resolve to a useful value. A single element like `<a id="THEME">` would make `window.THEME` return the anchor element, but `anchorElement.redirect` is `undefined`.
 
@@ -146,13 +146,13 @@ Now:
 3. `window.THEME.redirect` → the collection's internal `namedItem("redirect")` returns the second anchor (because it has `name="redirect"`).
 4. `window.THEME.redirect` is now a truthy `HTMLAnchorElement`.
 
-#### From element to navigation
+### From element to navigation
 
 When the code executes `location.href = theme.redirect`, JavaScript needs to convert the `HTMLAnchorElement` to a string. It calls `toString()` on the element, which for anchor elements returns the **resolved `href`** — in this case `http://evil.com`.
 
 So the browser navigates to `http://evil.com`. We have an **attacker-controlled redirect** using nothing but two `<a>` tags with `id` and `name` attributes — no JavaScript injection needed at this stage.
 
-#### Why the sanitizer doesn't stop it
+### Why the sanitizer doesn't stop it
 
 SpatterGuard explicitly allows:
 - The `<a>` tag (in `ALLOWED_TAGS`)
@@ -160,7 +160,7 @@ SpatterGuard explicitly allows:
 
 These are considered "safe" attributes by most sanitizers. But when combined with code that reads uninitialized `window` properties, they become a gadget for DOM Clobbering. The sanitizer has no way to know that `id="THEME"` is dangerous — it's the application code that created the vulnerability by trusting `window.THEME` without initializing it.
 
-#### The full clobbering chain
+### The full clobbering chain
 
 ```
 Injected HTML:  <a id=THEME></a><a id=THEME name=redirect href="..."></a>

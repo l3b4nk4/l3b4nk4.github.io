@@ -1,4 +1,4 @@
-baseURL = 'https://l3b4nk4.github.io/'
+baseURL = 'https://blog.b4nk4.tech/'
 languageCode = 'en-us'
 title = 'L3B4nk4'
 theme = 'hugo-theme-reimu'
