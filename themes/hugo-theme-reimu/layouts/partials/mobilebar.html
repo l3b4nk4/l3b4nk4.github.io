@@ -12,7 +12,7 @@
               Back to article
             </button>
           </div>
-          {{- partial "sidebar/tocBar.html" . -}}
+          {{- partial "sidebar/tocBar.html" (dict "page" . "id" "MobileTableOfContents") -}}
         </div>
         <div class="sidebar-common-sidebar hidden">
           {{- partial "sidebar/commonBar.html" (dict "ctx" . "mobile" true) -}}
@@ -27,8 +27,7 @@
     {{- else if and (ne .Params.toc true) (eq .Site.Params.toc false) -}}
     {{- else -}}
       <div class="sidebar-btn-wrapper">
-        <div class="sidebar-toc-btn current"></div>
-        <div class="sidebar-common-btn"></div>
+        {{- partial "sidebar/viewButtons.html" . -}}
       </div>
     {{- end -}}
   {{- end -}}

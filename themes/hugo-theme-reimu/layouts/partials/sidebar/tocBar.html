@@ -1,4 +1,5 @@
-<h3 class="toc-title">{{ i18n "toc" }}</h3>
+{{- $attributes := printf `id="%s" aria-labelledby="%s-title"` .id .id -}}
+<h3 class="toc-title" id="{{ .id }}-title">{{ i18n "toc" }}</h3>
 <div class="sidebar-toc-wrapper toc-div-class">
-  {{ .TableOfContents }}
+  {{ replace .page.TableOfContents `id="TableOfContents"` $attributes | safeHTML }}
 </div>

@@ -44,11 +44,11 @@
           {{- partial "sidebar/commonBar.html" (dict "ctx" . "mobile" false) -}}
         {{- else if not $showCommonSidebar -}}
           <div class="sidebar-toc-sidebar" style="margin-bottom: 10px;">
-            {{- partial "sidebar/tocBar.html" . -}}
+            {{- partial "sidebar/tocBar.html" (dict "page" . "id" "TableOfContents") -}}
           </div>
         {{- else -}}
           <div class="sidebar-toc-sidebar">
-            {{- partial "sidebar/tocBar.html" . -}}
+            {{- partial "sidebar/tocBar.html" (dict "page" . "id" "TableOfContents") -}}
           </div>
           <div class="sidebar-common-sidebar hidden">
             {{- partial "sidebar/commonBar.html" (dict "ctx" . "mobile" false) -}}
@@ -64,8 +64,7 @@
         {{- else if not $showCommonSidebar -}}
         {{- else -}}
           <div class="sidebar-btn-wrapper" style="position:static">
-            <div class="sidebar-toc-btn current"></div>
-            <div class="sidebar-common-btn"></div>
+            {{- partial "sidebar/viewButtons.html" . -}}
           </div>
         {{- end -}}
       {{- end -}}
